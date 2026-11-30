@@ -42,6 +42,21 @@ final class Column {
     }
 
     /**
+     * Add a numeric value to the column, keeping it when it is absent.
+     *
+     * @return SQL fragment
+     */
+    String increment() {
+        return String.format(
+            "`%s` = CAST(COALESCE(%s, 0) + CAST(? AS DECFLOAT) AS VARCHAR)",
+            this.name,
+            String.format(
+                "CAST(CAST(`%s` AS VARCHAR) AS DECFLOAT)", this.name
+            )
+        );
+    }
+
+    /**
      * Declare the column as a primary key.
      *
      * @return SQL fragment
