@@ -21,12 +21,14 @@ import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 import javax.sql.DataSource;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.apache.commons.codec.binary.Base32;
 import org.h2.jdbcx.JdbcDataSource;
+import software.amazon.awssdk.services.dynamodb.model.AttributeAction;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValueUpdate;
 import software.amazon.awssdk.services.dynamodb.model.Condition;
@@ -182,8 +184,8 @@ public final class H2Data implements MkData {
                     H2Data.encodeTableName(table),
                     Joiner.on(',').join(
                         Iterables.transform(
-                            attrs.keySet(),
-                            key -> new Column(key).where()
+                            attrs.entrySet(),
+                            H2Data::assignment
                         )
                     ),
                     Joiner.on(H2Data.AND).join(
@@ -283,6 +285,19 @@ public final class H2Data implements MkData {
         final JdbcDataSource src = new JdbcDataSource();
         src.setURL(jdbc);
         return src;
+    }
+
+    private static String assignment(
+        final Map.Entry<String, AttributeValueUpdate> attr) {
+        final AttributeValueUpdate update = attr.getValue();
+        final String fragment;
+        if (AttributeAction.ADD.equals(update.action())
+            && update.value().n() != null) {
+            fragment = new Column(attr.getKey()).increment();
+        } else {
+            fragment = new Column(attr.getKey()).where();
+        }
+        return fragment;
     }
 
     private static String value(final AttributeValue attr) {
