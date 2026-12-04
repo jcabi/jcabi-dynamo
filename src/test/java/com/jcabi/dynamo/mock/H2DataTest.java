@@ -297,6 +297,36 @@ final class H2DataTest {
     }
 
     @Test
+    void keepsNumericCounterWhenSumEndsInZero() throws Exception {
+        final String table = "round_counters";
+        final String key = "id";
+        final String total = "total";
+        final MkData data = new H2Data().with(
+            table, new String[] {key}, total
+        );
+        data.put(table, new Attributes().with(key, "counter-b").with(total, 18));
+        data.update(
+            table,
+            new Attributes().with(key, "counter-b"),
+            new AttributeUpdates().with(
+                total,
+                AttributeValueUpdate.builder()
+                    .action(AttributeAction.ADD)
+                    .value(AttributeValue.builder().n("2").build())
+                    .build()
+            )
+        );
+        MatcherAssert.assertThat(
+            "18 ADD 2 must read back as numeric 20, not as 2E+1",
+            data.iterate(
+                table,
+                new Conditions().with(key, Conditions.equalTo("counter-b"))
+            ).iterator().next().get(total).n(),
+            Matchers.equalTo("20")
+        );
+    }
+
+    @Test
     void fetchesWithComparison() throws Exception {
         final String table = "x12";
         final String key = "foo1";

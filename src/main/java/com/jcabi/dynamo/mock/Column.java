@@ -44,11 +44,15 @@ final class Column {
     /**
      * Add a numeric value to the column, keeping it when it is absent.
      *
+     * <p>The sum is rendered with {@code TO_CHAR}, because a plain
+     * {@code CAST(... AS VARCHAR)} of a {@code DECFLOAT} may produce
+     * scientific notation, for example {@code 2E+1} for {@code 18 + 2}.</p>
+     *
      * @return SQL fragment
      */
     String increment() {
         return String.format(
-            "`%s` = CAST(COALESCE(%s, 0) + CAST(? AS DECFLOAT) AS VARCHAR)",
+            "`%s` = TO_CHAR(COALESCE(%s, 0) + CAST(? AS DECFLOAT))",
             this.name,
             String.format(
                 "CAST(CAST(`%s` AS VARCHAR) AS DECFLOAT)", this.name
