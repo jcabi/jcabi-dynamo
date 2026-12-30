@@ -7,13 +7,16 @@ package com.jcabi.dynamo.mock;
 import com.jcabi.dynamo.Attributes;
 import com.jcabi.dynamo.Credentials;
 import com.jcabi.dynamo.Dosage;
+import com.jcabi.dynamo.Item;
 import com.jcabi.dynamo.Region;
 import com.jcabi.dynamo.Table;
 import com.jcabi.dynamo.Valve;
 import java.util.Collection;
+import java.util.Iterator;
 import java.util.Map;
 import org.hamcrest.MatcherAssert;
 import org.hamcrest.Matchers;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.Condition;
 
@@ -119,6 +122,84 @@ final class MkFrameTest {
                 new H2Data().with(name, new String[]{"schlüssel"})
             ).table(name).frame().iterator().hasNext(),
             Matchers.is(false)
+        );
+    }
+
+    @Test
+    void removesTheRowFromTheTable() throws Exception {
+        final String name = "deletion";
+        final String key = "item";
+        final Table table = new MkRegion(
+            new H2Data().with(name, new String[]{key})
+        ).table(name);
+        table.put(new Attributes().with(key, "one"));
+        final Iterator<Item> iter = table.frame().iterator();
+        iter.next();
+        iter.remove();
+        Assertions.assertEquals(0, table.frame().size(), "Removal must delete the stored row");
+    }
+
+    @Test
+    void deletesOnlyTheReturnedCompositeKey() throws Exception {
+        final String name = "selected";
+        final String part = "category";
+        final String sort = "sequence";
+        final String label = "state";
+        final Table table = new MkRegion(
+            new H2Data().with(name, new String[]{part, sort}, label)
+        ).table(name);
+        table.put(new Attributes().with(part, "shared").with(sort, 1).with(label, "open"));
+        table.put(new Attributes().with(part, "shared").with(sort, 2).with(label, "closed"));
+        table.put(new Attributes().with(part, "other").with(sort, 1).with(label, "open"));
+        final Iterator<Item> iter = table.frame().where(label, "open").iterator();
+        final Item removed = iter.next();
+        final String category = removed.get(part).s();
+        final String seq = removed.get(sort).s();
+        Assertions.assertAll(
+            () -> Assertions.assertTrue(
+                iter.hasNext(), "The filtered frame must have another item"
+            ),
+            () -> {
+                iter.remove();
+                Assertions.assertAll(
+                    () -> Assertions.assertEquals(
+                        0, table.frame().where(part, category).where(sort, seq).size(),
+                        "Only the selected composite key should be deleted"
+                    ),
+                    () -> Assertions.assertEquals(
+                        2, table.frame().size(), "The other two rows must remain"
+                    ),
+                    () -> Assertions.assertEquals(
+                        1, table.frame().where(label, "open").size(), "One matching row must remain"
+                    )
+                );
+            },
+            () -> {
+                iter.next();
+                iter.remove();
+                Assertions.assertEquals(
+                    1, table.frame().size(), "The second removal must delete its row"
+                );
+            }
+        );
+    }
+
+    @Test
+    void requiresNextBeforeEachRemoval() throws Exception {
+        final String name = "iter_state";
+        final String key = "entry";
+        final Table table = new MkRegion(
+            new H2Data().with(name, new String[]{key})
+        ).table(name);
+        table.put(new Attributes().with(key, "present"));
+        final Iterator<Item> iter = table.frame().iterator();
+        Assertions.assertAll(
+            () -> Assertions.assertThrows(IllegalStateException.class, iter::remove),
+            () -> {
+                iter.next();
+                iter.remove();
+                Assertions.assertThrows(IllegalStateException.class, iter::remove);
+            }
         );
     }
 }
