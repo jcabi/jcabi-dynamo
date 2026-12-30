@@ -5,7 +5,12 @@
 package com.jcabi.dynamo;
 
 import com.jcabi.immutable.ArrayMap;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 import org.hamcrest.MatcherAssert;
@@ -229,4 +234,55 @@ final class AttributesTest {
             Matchers.hasSize(2)
         );
     }
+
+    @Test
+    void equalsEquivalentMapsInBothDirections() {
+        final Attributes attrs = new Attributes().with("id", "a").with("count", 2);
+        for (final Map<String, AttributeValue> copy : Arrays.asList(
+            new HashMap<>(attrs), new LinkedHashMap<>(attrs)
+        )) {
+            Assertions.assertEquals(attrs, copy, "Attributes must equal an equivalent map");
+            Assertions.assertEquals(copy, attrs, "Map equality must be symmetric");
+            Assertions.assertTrue(Collections.singletonList(copy).contains(attrs), "List lookup must work");
+        }
+    }
+
+    @Test
+    void equalsAnEmptyMap() {
+        final Attributes attrs = new Attributes();
+        final Map<String, AttributeValue> empty = Collections.emptyMap();
+        Assertions.assertEquals(attrs, empty, "An empty map must equal empty Attributes");
+        Assertions.assertEquals(empty, attrs, "Empty map equality must be symmetric");
+    }
+
+    @Test
+    void usesTheMapHashCode() {
+        final Attributes attrs = new Attributes().with("hash", "value");
+        final Map<String, AttributeValue> copy = new HashMap<>(attrs);
+        Assertions.assertEquals(copy.hashCode(), attrs.hashCode(), "Map hash codes must agree");
+        Assertions.assertEquals(0, new Attributes().hashCode(), "Empty map hash code must be zero");
+        Assertions.assertTrue(new HashSet<>(Collections.singletonList(copy)).contains(attrs), "Set lookup must work");
+    }
+
+    @Test
+    void distinguishesDifferentMaps() {
+        final Attributes attrs = new Attributes().with("id", "a");
+        final Map<String, AttributeValue> changed = new HashMap<>(attrs);
+        changed.put("id", AttributeValue.builder().s("b").build());
+        Assertions.assertNotEquals(attrs, changed);
+        Assertions.assertNotEquals(changed, attrs);
+        Assertions.assertNotEquals(attrs, Collections.emptyMap());
+        Assertions.assertNotEquals(attrs, Collections.singletonMap("other", attrs.get("id")));
+    }
+
+    @Test
+    void doesNotConvertNonStringKeysToStrings() {
+        final Attributes attrs = new Attributes().with("1", "a");
+        final Map<Integer, AttributeValue> other = Collections.singletonMap(1, attrs.get("1"));
+        Assertions.assertFalse(attrs.containsKey(1));
+        Assertions.assertNull(attrs.get(1));
+        Assertions.assertNotEquals(attrs, other);
+        Assertions.assertNotEquals(other, attrs);
+    }
+
 }
