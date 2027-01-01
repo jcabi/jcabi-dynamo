@@ -108,6 +108,64 @@ final class H2DataTest {
     }
 
     @Test
+    void replacesExistingItemAndClearsOmittedAttributes() throws Exception {
+        final String table = "people";
+        final String key = "id";
+        final String name = "name";
+        final String old = "old";
+        final MkData data = new H2Data().with(table, new String[] {key}, name, old);
+        data.put(
+            table, new Attributes().with(key, "alice").with(name, "Before").with(old, "stale")
+        );
+        data.put(table, new Attributes().with(key, "alice").with(name, "After"));
+        final Iterable<Attributes> stale = data.iterate(
+            table, new Conditions().with(old, Conditions.equalTo("stale"))
+        );
+        data.update(
+            table, new Attributes().with(key, "alice"), new AttributeUpdates().with(old, "fresh")
+        );
+        MatcherAssert.assertThat(
+            "the old value must disappear while the replaced row remains",
+            Lists.newArrayList(stale, data.iterate(table, new Conditions())),
+            Matchers.contains(
+                Matchers.emptyIterable(),
+                Matchers.contains(
+                    Matchers.allOf(
+                        Matchers.hasEntry(name, AttributeValue.builder().s("After").build()),
+                        Matchers.hasEntry(old, AttributeValue.builder().s("fresh").build())
+                    )
+                )
+            )
+        );
+    }
+
+    @Test
+    void replacesOnlyTheMatchingCompositeKey() throws Exception {
+        final String table = "records";
+        final String hash = "group";
+        final String range = "position";
+        final String attr = "message";
+        final MkData data = new H2Data().with(table, new String[] {hash, range}, attr);
+        data.put(table, new Attributes().with(hash, "g").with(range, "a").with(attr, "old"));
+        data.put(table, new Attributes().with(hash, "g").with(range, "b").with(attr, "keep"));
+        data.put(table, new Attributes().with(hash, "g").with(range, "a").with(attr, "new"));
+        MatcherAssert.assertThat(
+            "only the matching composite key should be replaced",
+            data.iterate(table, new Conditions().with(hash, Conditions.equalTo("g"))),
+            Matchers.containsInAnyOrder(
+                Matchers.allOf(
+                    Matchers.hasEntry(range, AttributeValue.builder().s("a").build()),
+                    Matchers.hasEntry(attr, AttributeValue.builder().s("new").build())
+                ),
+                Matchers.allOf(
+                    Matchers.hasEntry(range, AttributeValue.builder().s("b").build()),
+                    Matchers.hasEntry(attr, AttributeValue.builder().s("keep").build())
+                )
+            )
+        );
+    }
+
+    @Test
     void createsManyTables() throws Exception {
         MatcherAssert.assertThat(
             "should create two tables",
