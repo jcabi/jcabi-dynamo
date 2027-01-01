@@ -265,6 +265,26 @@ final class H2DataTest {
     }
 
     @Test
+    void readsNegativeNumericAttribute() throws Exception {
+        final String table = "balances";
+        final String key = "id";
+        final String attr = "amount";
+        final MkData data = new H2Data().with(
+            table, new String[] {key}, attr
+        );
+        data.put(
+            table,
+            new Attributes().with(key, "account-a").with(attr, -7)
+        );
+        MatcherAssert.assertThat(
+            "negative integer must keep its numeric value after a round trip",
+            data.iterate(table, new Conditions())
+                .iterator().next().get(attr).n(),
+            Matchers.equalTo("-7")
+        );
+    }
+
+    @Test
     void fetchesWithComparison() throws Exception {
         final String table = "x12";
         final String key = "foo1";

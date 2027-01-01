@@ -44,7 +44,7 @@ final class Rows implements Outcome<Iterable<Attributes>> {
         for (int idx = 0; idx < meta.getColumnCount(); ++idx) {
             final String text = rset.getString(idx + 1);
             final AttributeValue value;
-            if (text.matches("[0-9]+")) {
+            if (text.matches("-?[0-9]+")) {
                 value = AttributeValue.builder().s(text).n(text).build();
             } else {
                 value = AttributeValue.builder().s(text).build();
