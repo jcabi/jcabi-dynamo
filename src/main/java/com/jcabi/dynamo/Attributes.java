@@ -189,13 +189,13 @@ public final class Attributes implements Map<String, AttributeValue> {
 
     @Override
     public boolean equals(final Object obj) {
-        return obj instanceof Attributes
-            && this.attrs.equals(((Attributes) obj).attrs);
+        return obj instanceof Map
+            && this.entrySet().equals(((Map<?, ?>) obj).entrySet());
     }
 
     @Override
     public int hashCode() {
-        return this.attrs.hashCode();
+        return this.entrySet().hashCode();
     }
 
     @Override
@@ -210,7 +210,7 @@ public final class Attributes implements Map<String, AttributeValue> {
 
     @Override
     public boolean containsKey(final Object key) {
-        return this.attrs.containsKey(key.toString());
+        return this.attrs.containsKey(key);
     }
 
     @Override
@@ -220,7 +220,7 @@ public final class Attributes implements Map<String, AttributeValue> {
 
     @Override
     public AttributeValue get(final Object key) {
-        return this.attrs.get(key.toString());
+        return this.attrs.get(key);
     }
 
     @Override
