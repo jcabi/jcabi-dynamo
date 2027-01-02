@@ -17,7 +17,9 @@ import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import software.amazon.awssdk.services.dynamodb.model.AttributeAction;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValueUpdate;
 import software.amazon.awssdk.services.dynamodb.model.ComparisonOperator;
 import software.amazon.awssdk.services.dynamodb.model.Condition;
 
@@ -261,6 +263,66 @@ final class H2DataTest {
             "update with a key that does not exist must not insert a new row",
             Lists.newArrayList(data.iterate(table, new Conditions())),
             Matchers.empty()
+        );
+    }
+
+    @Test
+    void addsToNumericCounter() throws Exception {
+        final String table = "counters";
+        final String key = "id";
+        final String total = "total";
+        final MkData data = new H2Data().with(
+            table, new String[] {key}, total
+        );
+        data.put(table, new Attributes().with(key, "counter-a").with(total, 10));
+        data.update(
+            table,
+            new Attributes().with(key, "counter-a"),
+            new AttributeUpdates().with(
+                total,
+                AttributeValueUpdate.builder()
+                    .action(AttributeAction.ADD)
+                    .value(AttributeValue.builder().n("2").build())
+                    .build()
+            )
+        );
+        MatcherAssert.assertThat(
+            "numeric ADD must increment the counter, not replace it",
+            data.iterate(
+                table,
+                new Conditions().with(key, Conditions.equalTo("counter-a"))
+            ).iterator().next().get(total).n(),
+            Matchers.equalTo("12")
+        );
+    }
+
+    @Test
+    void keepsNumericCounterWhenSumEndsInZero() throws Exception {
+        final String table = "round_counters";
+        final String key = "id";
+        final String total = "total";
+        final MkData data = new H2Data().with(
+            table, new String[] {key}, total
+        );
+        data.put(table, new Attributes().with(key, "counter-b").with(total, 18));
+        data.update(
+            table,
+            new Attributes().with(key, "counter-b"),
+            new AttributeUpdates().with(
+                total,
+                AttributeValueUpdate.builder()
+                    .action(AttributeAction.ADD)
+                    .value(AttributeValue.builder().n("2").build())
+                    .build()
+            )
+        );
+        MatcherAssert.assertThat(
+            "18 ADD 2 must read back as numeric 20, not as 2E+1",
+            data.iterate(
+                table,
+                new Conditions().with(key, Conditions.equalTo("counter-b"))
+            ).iterator().next().get(total).n(),
+            Matchers.equalTo("20")
         );
     }
 
